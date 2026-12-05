@@ -182,7 +182,7 @@ export const appRouter = router({
         let stored: { key: string; url: string };
         try {
           log.mark("storage started");
-          const contentType = format === "pdf" ? "application/pdf" : format === "csv" ? "text/csv; charset=utf-8" : format === "md" ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8";
+          const contentType = format === "pdf" ? "application/pdf" : format === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : format === "csv" ? "text/csv; charset=utf-8" : format === "md" ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8";
           stored = await storagePut(fileKey, data, contentType, STORAGE_UPLOAD_TIMEOUT_MS);
           log.mark("storage completed");
         } catch (error) {
