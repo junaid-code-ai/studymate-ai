@@ -14,7 +14,7 @@ import {
   updateDocumentMcqs,
   updateDocumentProcessing,
 } from "./db";
-import { extractPdfText, generateMcqs, generateSummary, MAX_PROCESSABLE_TEXT_LENGTH } from "./study";
+import { extractDocumentText, getDocumentFormat, generateMcqs, generateSummary, MAX_PROCESSABLE_TEXT_LENGTH } from "./study";
 import { Mcq } from "../drizzle/schema";
 
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -147,21 +147,29 @@ export const appRouter = router({
         if (input.sizeBytes > MAX_FILE_SIZE || estimateBase64Bytes(input.dataBase64) > MAX_FILE_SIZE) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "This PDF exceeds the 50 MB limit. Choose a smaller file." });
         }
-        const isPdfName = input.fileName.toLowerCase().endsWith(".pdf");
-        if (input.mimeType !== "application/pdf" && !isPdfName) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Only PDF files are supported." });
+        let format: ReturnType<typeof getDocumentFormat>;
+        try {
+          format = getDocumentFormat(input.fileName);
+        } catch (error) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof Error ? error.message : "Unsupported file format." });
         }
 
         const data = Buffer.from(input.dataBase64, "base64");
-        if (data.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "The PDF is empty." });
+        if (data.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "The selected file is empty." });
         if (data.length > MAX_FILE_SIZE) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "This PDF exceeds the 50 MB limit. Choose a smaller file." });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This file exceeds the 50 MB limit. Choose a smaller file." });
         }
         if (data.length !== input.sizeBytes) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "The PDF upload was incomplete. Please try again." });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The file upload was incomplete. Please try again." });
         }
-        if (data.subarray(0, 4).toString() !== "%PDF") {
+        if (format === "pdf" && (input.mimeType !== "application/pdf" && !input.fileName.toLowerCase().endsWith(".pdf"))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The selected file type does not match its PDF extension." });
+        }
+        if (format === "pdf" && data.subarray(0, 4).toString() !== "%PDF") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "That file does not look like a valid PDF." });
+        }
+        if (format !== "pdf" && (input.mimeType === "application/pdf" || input.mimeType.startsWith("image/"))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The selected file type does not match its extension." });
         }
         log.mark("validated");
 
@@ -170,11 +178,12 @@ export const appRouter = router({
         let stored: { key: string; url: string };
         try {
           log.mark("storage started");
-          stored = await storagePut(fileKey, data, "application/pdf", STORAGE_UPLOAD_TIMEOUT_MS);
+          const contentType = format === "pdf" ? "application/pdf" : format === "csv" ? "text/csv; charset=utf-8" : format === "md" ? "text/markdown; charset=utf-8" : "text/plain; charset=utf-8";
+          stored = await storagePut(fileKey, data, contentType, STORAGE_UPLOAD_TIMEOUT_MS);
           log.mark("storage completed");
         } catch (error) {
           log.fail(error);
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The PDF could not be uploaded. Please try again." });
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The file could not be uploaded. Please try again." });
         }
 
         try {
@@ -195,7 +204,7 @@ export const appRouter = router({
           return publicDocument(document);
         } catch (error) {
           log.fail(error);
-          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The PDF was stored but could not be registered. Please try again." });
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The file was stored but could not be registered. Please try again." });
         }
       }),
 
@@ -219,19 +228,18 @@ export const appRouter = router({
           log.mark("storage download started");
           const data = await storageDownload(existing.fileKey, MAX_FILE_SIZE, STORAGE_PROCESS_TIMEOUT_MS);
           log.mark("storage download completed");
-          if (data.subarray(0, 4).toString() !== "%PDF") throw new Error("Stored file is not a valid PDF");
           log.mark("text extraction started");
-          const extractedText = await withTimeout(extractPdfText(data), EXTRACTION_TIMEOUT_MS, "PDF text extraction timed out. Try splitting the PDF into smaller files.");
+          const extractedText = await withTimeout(extractDocumentText(data, existing.fileName), EXTRACTION_TIMEOUT_MS, "Document text extraction timed out. Try splitting the file into smaller parts.");
           log.mark("text extraction completed");
-          if (!extractedText.trim()) throw new Error("We could not find readable text in that PDF. Scanned PDFs are not supported in V1.");
-          if (extractedText.length > MAX_PROCESSABLE_TEXT_LENGTH) throw new Error("This PDF contains more readable text than V1 can safely process. Try splitting it into smaller PDFs.");
+          if (!extractedText.trim()) throw new Error("We could not find readable text in this file. Scanned PDFs are not supported in V1.");
+          if (extractedText.length > MAX_PROCESSABLE_TEXT_LENGTH) throw new Error("This file contains more readable text than V1 can safely process. Try splitting it into smaller files.");
 
           log.mark("summary generation started");
           await updateDocumentProcessing(existing.id, { processingStatus: "processing", processingStage: "generating" });
           const summary = await withAbortableTimeout(
             (signal) => generateSummary(extractedText, signal),
             SUMMARY_TIMEOUT_MS,
-            "Summary generation timed out. The PDF is saved; try again or split it into smaller files.",
+            "Summary generation timed out. The file is saved; try again or split it into smaller files.",
           );
           log.mark("summary generation completed");
           log.mark("database save started");
