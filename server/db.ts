@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { documents, InsertDocument, users, InsertUser } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -185,7 +185,7 @@ export async function listQueuedDocuments(limit = 5) {
     .select({ id: documents.id, userId: documents.userId })
     .from(documents)
     .where(or(eq(documents.processingStatus, "queued"), eq(documents.processingStatus, "uploaded"), and(eq(documents.processingStatus, "processing"), or(isNull(documents.processingStartedAt), lt(documents.processingStartedAt, new Date(Date.now() - 3 * 60 * 1000))))))
-    .orderBy(desc(documents.createdAt))
+    .orderBy(asc(documents.createdAt))
     .limit(limit);
 }
 
