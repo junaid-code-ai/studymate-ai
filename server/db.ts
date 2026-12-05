@@ -87,6 +87,7 @@ export async function listDocumentsForUser(userId: number) {
       summary: documents.summary,
       mcqsJson: documents.mcqsJson,
       processingStatus: documents.processingStatus,
+      processingStage: documents.processingStage,
       processingError: documents.processingError,
       createdAt: documents.createdAt,
       updatedAt: documents.updatedAt,
@@ -145,6 +146,7 @@ export async function updateDocumentProcessing(
   documentId: number,
   values: {
     processingStatus: string;
+    processingStage?: string;
     processingError?: string | null;
     extractedText?: string | null;
     summary?: string | null;
@@ -162,7 +164,7 @@ export async function claimDocumentProcessing(documentId: number, userId: number
   const staleBefore = new Date(Date.now() - 3 * 60 * 1000);
   const result = await db
     .update(documents)
-    .set({ processingStatus: "processing", processingError: null, processingStartedAt: new Date() })
+    .set({ processingStatus: "processing", processingStage: "extracting", processingError: null, processingStartedAt: new Date() })
     .where(
       and(
         eq(documents.id, documentId),
