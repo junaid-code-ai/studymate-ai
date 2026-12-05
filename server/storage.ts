@@ -113,7 +113,7 @@ export async function storageDownload(relKey: string, maxBytes: number, timeoutM
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw new Error(`Storage download failed (${response.status})`);
     const contentLength = Number(response.headers.get("content-length") || 0);
-    if (contentLength > maxBytes) throw new Error("Stored PDF exceeds the configured size limit");
+    if (contentLength > maxBytes) throw new Error("Stored study file exceeds the configured size limit");
     const data = Buffer.from(await response.arrayBuffer());
     if (data.length > maxBytes) throw new Error("Stored PDF exceeds the configured size limit");
     return data;
