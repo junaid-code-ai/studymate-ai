@@ -179,7 +179,8 @@ export function extractDocxText(data: Buffer): string {
 
 export async function extractDocumentText(data: Buffer, fileName: string): Promise<string> {
   const format = getDocumentFormat(fileName);
-  if (format === "docx") return extractDocxText(data);\n  if (format === "pdf") {
+  if (format === "docx") return extractDocxText(data);
+  if (format === "pdf") {
     if (data.subarray(0, 4).toString() !== "%PDF") throw new Error("The uploaded file is not a valid PDF.");
     return extractPdfText(data);
   }
