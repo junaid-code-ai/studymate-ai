@@ -145,7 +145,7 @@ export const appRouter = router({
         const log = createOperationLogger("upload");
         log.mark("started");
         if (input.sizeBytes > MAX_FILE_SIZE || estimateBase64Bytes(input.dataBase64) > MAX_FILE_SIZE) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "This PDF exceeds the 50 MB limit. Choose a smaller file." });
+          throw new TRPCError({ code: "BAD_REQUEST", message: "This file exceeds the 50 MB limit. Choose a smaller file." });
         }
         let format: ReturnType<typeof getDocumentFormat>;
         try {
@@ -162,14 +162,18 @@ export const appRouter = router({
         if (data.length !== input.sizeBytes) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "The file upload was incomplete. Please try again." });
         }
-        if (format === "pdf" && (input.mimeType !== "application/pdf" && !input.fileName.toLowerCase().endsWith(".pdf"))) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "The selected file type does not match its PDF extension." });
+        const allowedMimeTypes: Record<typeof format, string[]> = {
+          pdf: ["application/pdf"],
+          docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"],
+          txt: ["text/plain", "application/octet-stream"],
+          md: ["text/markdown", "text/plain", "application/octet-stream"],
+          csv: ["text/csv", "application/vnd.ms-excel", "text/plain", "application/octet-stream"],
+        };
+        if (!allowedMimeTypes[format].includes(input.mimeType)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The selected file type does not match its extension." });
         }
         if (format === "pdf" && data.subarray(0, 4).toString() !== "%PDF") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "That file does not look like a valid PDF." });
-        }
-        if (format !== "pdf" && (input.mimeType === "application/pdf" || input.mimeType.startsWith("image/"))) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "The selected file type does not match its extension." });
         }
         log.mark("validated");
 
