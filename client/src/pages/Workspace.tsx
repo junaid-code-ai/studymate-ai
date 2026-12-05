@@ -116,7 +116,7 @@ export default function Workspace() {
   });
 
   const handleUpload = async (file: File, setStage: (stage: UploadStage) => void) => {
-    if (!/\\.(pdf|txt|md|csv)$/i.test(file.name)) {
+    if (!/\.(pdf|txt|md|csv)$/i.test(file.name)) {
       toast.error("Choose a PDF, TXT, Markdown, or CSV file");
       return;
     }
