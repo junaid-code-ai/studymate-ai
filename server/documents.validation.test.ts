@@ -53,13 +53,13 @@ describe("documents validation", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("rejects unsupported DOCX uploads before storage or AI processing", async () => {
+  it("rejects unsupported PowerPoint uploads before storage or AI processing", async () => {
     const caller = appRouter.createCaller(createContext(sampleUser));
 
     await expect(
       caller.documents.upload({
-        fileName: "notes.docx",
-        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        fileName: "slides.pptx",
+        mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         sizeBytes: 4,
         dataBase64: "dGVzdA==",
       }),
