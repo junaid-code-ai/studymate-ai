@@ -7,6 +7,7 @@ describe("document format detection", () => {
     ["notes.txt", "txt"],
     ["chapter.MD", "md"],
     ["data.csv", "csv"],
+    ["chapter.docx", "docx"],
   ] as const)("recognizes %s", (fileName, expected) => {
     expect(getDocumentFormat(fileName)).toBe(expected);
   });
