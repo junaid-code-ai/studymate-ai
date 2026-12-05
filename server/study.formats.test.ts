@@ -82,7 +82,7 @@ describe("DOCX extraction", () => {
   it("extracts paragraphs and decodes XML entities", () => {
     const xml = '<w:document xmlns:w="urn:w"><w:body><w:p><w:r><w:t>Study &amp; learn</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph</w:t></w:r></w:p></w:body></w:document>';
     const docx = createStoredZipEntry("word/document.xml", xml);
-    expect(extractDocxText(docx)).toBe("Study & learn\\nSecond paragraph");
+    expect(extractDocxText(docx)).toBe("Study & learn\nSecond paragraph");
   });
 
   it("rejects invalid DOCX archives", () => {
