@@ -63,6 +63,7 @@ export function publicDocument(document: {
   summary: string | null;
   mcqsJson: string | null;
   processingStatus: string;
+  processingStage: string;
   processingError: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -73,6 +74,7 @@ export function publicDocument(document: {
     fileSize: document.fileSize,
     summary: document.summary,
     processingStatus: document.processingStatus,
+    processingStage: document.processingStage,
     processingError: document.processingError,
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
@@ -225,6 +227,7 @@ export const appRouter = router({
           if (extractedText.length > MAX_PROCESSABLE_TEXT_LENGTH) throw new Error("This PDF contains more readable text than V1 can safely process. Try splitting it into smaller PDFs.");
 
           log.mark("summary generation started");
+          await updateDocumentProcessing(existing.id, { processingStatus: "processing", processingStage: "generating" });
           const summary = await withAbortableTimeout(
             (signal) => generateSummary(extractedText, signal),
             SUMMARY_TIMEOUT_MS,
@@ -232,7 +235,7 @@ export const appRouter = router({
           );
           log.mark("summary generation completed");
           log.mark("database save started");
-          await updateDocumentProcessing(existing.id, { processingStatus: "ready", processingError: null, extractedText, summary, processingStartedAt: null });
+          await updateDocumentProcessing(existing.id, { processingStatus: "ready", processingStage: "completed", processingError: null, extractedText, summary, processingStartedAt: null });
           log.mark("database save completed");
           const ready = await getDocumentForUser(existing.id, ctx.user.id);
           if (!ready) throw new Error("Processed document could not be reloaded");
@@ -243,6 +246,7 @@ export const appRouter = router({
           try {
             await updateDocumentProcessing(existing.id, {
               processingStatus: "failed",
+              processingStage: "failed",
               processingError: message.slice(0, 500),
               extractedText: null,
               summary: null,
