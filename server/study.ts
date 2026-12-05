@@ -1,4 +1,5 @@
 import { PDFParse } from "pdf-parse";
+import { inflateRawSync } from "node:zlib";
 import { invokeLLM } from "./_core/llm";
 import { Mcq } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -98,19 +99,87 @@ export function chunkText(text: string, chunkSize = SUMMARY_CHUNK_SIZE): string[
   return chunks;
 }
 
-export type SupportedDocumentFormat = "pdf" | "txt" | "md" | "csv";
+export type SupportedDocumentFormat = "pdf" | "txt" | "md" | "csv" | "docx";
 
 export function getDocumentFormat(fileName: string): SupportedDocumentFormat {
   const extension = fileName.toLowerCase().split(".").pop();
-  if (extension === "pdf" || extension === "txt" || extension === "md" || extension === "csv") {
+  if (extension === "pdf" || extension === "txt" || extension === "md" || extension === "csv" || extension === "docx") {
     return extension;
   }
-  throw new Error("Unsupported file format. Upload a PDF, TXT, Markdown, or CSV file.");
+  throw new Error("Unsupported file format. Upload a PDF, DOCX, TXT, Markdown, or CSV file.");
+}
+
+function decodeXmlText(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)));
+}
+
+function extractDocxXml(data: Buffer): string {
+  if (data.length < 22) throw new Error("This DOCX file is incomplete or invalid.");
+  let eocd = -1;
+  for (let i = data.length - 22; i >= Math.max(0, data.length - 65_557); i--) {
+    if (data.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("This DOCX file is not a valid Office document.");
+  const entryCount = data.readUInt16LE(eocd + 10);
+  const centralOffset = data.readUInt32LE(eocd + 16);
+  let cursor = centralOffset;
+  for (let entry = 0; entry < entryCount; entry++) {
+    if (cursor + 46 > data.length || data.readUInt32LE(cursor) !== 0x02014b50) {
+      throw new Error("This DOCX archive has an invalid directory.");
+    }
+    const method = data.readUInt16LE(cursor + 10);
+    const compressedSize = data.readUInt32LE(cursor + 20);
+    const expandedSize = data.readUInt32LE(cursor + 24);
+    const nameLength = data.readUInt16LE(cursor + 28);
+    const extraLength = data.readUInt16LE(cursor + 30);
+    const commentLength = data.readUInt16LE(cursor + 32);
+    const localOffset = data.readUInt32LE(cursor + 42);
+    const name = data.subarray(cursor + 46, cursor + 46 + nameLength).toString("utf8");
+    cursor += 46 + nameLength + extraLength + commentLength;
+    if (name !== "word/document.xml") continue;
+    if (expandedSize > 20 * 1024 * 1024 || compressedSize > data.length || localOffset + 30 > data.length) {
+      throw new Error("This DOCX document is too large to safely extract.");
+    }
+    if (data.readUInt32LE(localOffset) !== 0x04034b50) throw new Error("This DOCX document has an invalid file entry.");
+    const localNameLength = data.readUInt16LE(localOffset + 26);
+    const localExtraLength = data.readUInt16LE(localOffset + 28);
+    const start = localOffset + 30 + localNameLength + localExtraLength;
+    const end = start + compressedSize;
+    if (end > data.length) throw new Error("This DOCX document is truncated.");
+    const compressed = data.subarray(start, end);
+    let xml: Buffer;
+    if (method === 0) xml = Buffer.from(compressed);
+    else if (method === 8) xml = inflateRawSync(compressed, { maxOutputLength: 20 * 1024 * 1024 });
+    else throw new Error("This DOCX document uses an unsupported compression method.");
+    if (xml.length > 20 * 1024 * 1024) throw new Error("This DOCX document is too large to safely extract.");
+    return xml.toString("utf8");
+  }
+  throw new Error("This DOCX file does not contain readable document text.");
+}
+
+export function extractDocxText(data: Buffer): string {
+  const xml = extractDocxXml(data);
+  const paragraphs = xml.match(/<w:p(?:\\s[^>]*)?>[\\s\\S]*?<\\/w:p>/g) ?? [];
+  const text = paragraphs.map((paragraph) => {
+    const withBreaks = paragraph.replace(/<w:tab\\b[^>]*\\/>/g, "\\t").replace(/<w:br\\b[^>]*\\/>/g, "\\n");
+    return [...withBreaks.matchAll(/<w:t(?:\\s[^>]*)?>([\\s\\S]*?)<\\/w:t>/g)]
+      .map((match) => decodeXmlText(match[1]))
+      .join("");
+  }).join("\\n").trim();
+  if (!text) throw new Error("We could not find readable text in this DOCX file.");
+  return text;
 }
 
 export async function extractDocumentText(data: Buffer, fileName: string): Promise<string> {
   const format = getDocumentFormat(fileName);
-  if (format === "pdf") {
+  if (format === "docx") return extractDocxText(data);\n  if (format === "pdf") {
     if (data.subarray(0, 4).toString() !== "%PDF") throw new Error("The uploaded file is not a valid PDF.");
     return extractPdfText(data);
   }
