@@ -73,7 +73,7 @@ function UploadCard({ onUpload }: { onUpload: (file: File, setStage: (stage: Upl
             {uploadState === "idle" ? <UploadCloud className="size-6" /> : <Loader2 className="size-6 animate-spin" />}
           </div>
           <div>
-            <p className="font-semibold text-[#17382f]">{uploadState === "idle" ? "Add a PDF to your study desk" : uploadState === "reading" ? "Reading your PDF…" : "Uploading your PDF…"}</p>
+            <p className="font-semibold text-[#17382f]">{uploadState === "idle" ? "Add study material" : uploadState === "reading" ? "Reading your file…" : "Uploading your file…"}</p>
             <p className="mt-1 max-w-md text-sm leading-6 text-[#5f766b]">Upload notes, a textbook chapter, or a handout. We’ll turn it into a focused summary and practice set.</p>
           </div>
         </div>
@@ -81,7 +81,7 @@ function UploadCard({ onUpload }: { onUpload: (file: File, setStage: (stage: Upl
           <input
             ref={inputRef}
             type="file"
-            accept="application/pdf,.pdf"
+            accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv"
             className="sr-only"
             onChange={(event) => chooseFile(event.target.files?.[0])}
           />
@@ -92,11 +92,11 @@ function UploadCard({ onUpload }: { onUpload: (file: File, setStage: (stage: Upl
             onClick={() => inputRef.current?.click()}
           >
             <Plus className="mr-2 size-4" />
-            Upload PDF
+            Upload file
           </Button>
         </div>
       </div>
-      <p className="relative mt-4 text-xs font-medium uppercase tracking-[0.16em] text-[#78906b]">PDF only · text-based PDFs · larger files may need splitting</p>
+      <p className="relative mt-4 text-xs font-medium uppercase tracking-[0.16em] text-[#78906b]">PDF, TXT, Markdown, CSV · larger files may need splitting</p>
     </div>
   );
 }
@@ -109,19 +109,19 @@ export default function Workspace() {
   const uploadMutation = trpc.documents.upload.useMutation({
     onSuccess: async (document) => {
       await utils.documents.list.invalidate();
-      toast.success("PDF uploaded", { description: `${document.fileName} is saved. Processing will continue on its document page.` });
+      toast.success("File uploaded", { description: `${document.fileName} is saved. Processing will continue on its document page.` });
       setLocation(`/app/${document.id}`);
     },
-    onError: (error) => toast.error("The PDF could not be uploaded", { description: error.message }),
+    onError: (error) => toast.error("The file could not be uploaded", { description: error.message }),
   });
 
   const handleUpload = async (file: File, setStage: (stage: UploadStage) => void) => {
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      toast.error("Please choose a PDF file");
+    if (!/\\.(pdf|txt|md|csv)$/i.test(file.name)) {
+      toast.error("Choose a PDF, TXT, Markdown, or CSV file");
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      toast.error("That PDF exceeds the 50 MB limit", { description: "Choose a smaller file to continue." });
+      toast.error("That file exceeds the 50 MB limit", { description: "Choose a smaller file to continue." });
       return;
     }
 
