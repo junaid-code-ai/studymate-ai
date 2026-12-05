@@ -22,7 +22,7 @@ export default function DocumentPage() {
   const utils = trpc.useUtils();
   const documentQuery = trpc.documents.get.useQuery({ id }, {
     enabled: Number.isInteger(id) && id > 0,
-    refetchInterval: (query) => query.state.data?.processingStatus === "processing" ? 3000 : false,
+    refetchInterval: (query) => ["uploaded", "queued", "processing"].includes(query.state.data?.processingStatus ?? "") ? 3000 : false,
   });
   const processMutation = trpc.documents.process.useMutation({
     onSuccess: (processed) => {
