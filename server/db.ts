@@ -108,6 +108,7 @@ export async function getDocumentForUser(documentId: number, userId: number) {
       summary: documents.summary,
       mcqsJson: documents.mcqsJson,
       processingStatus: documents.processingStatus,
+      processingStage: documents.processingStage,
       processingError: documents.processingError,
       createdAt: documents.createdAt,
       updatedAt: documents.updatedAt,
