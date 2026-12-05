@@ -53,13 +53,13 @@ describe("documents validation", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("rejects non-PDF uploads before storage or AI processing", async () => {
+  it("rejects unsupported DOCX uploads before storage or AI processing", async () => {
     const caller = appRouter.createCaller(createContext(sampleUser));
 
     await expect(
       caller.documents.upload({
-        fileName: "notes.txt",
-        mimeType: "text/plain",
+        fileName: "notes.docx",
+        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         sizeBytes: 4,
         dataBase64: "dGVzdA==",
       }),
