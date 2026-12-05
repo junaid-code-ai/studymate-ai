@@ -61,7 +61,7 @@ function createStoredZipEntry(fileName: string, contents: string): Buffer {
   local.writeUInt32LE(compressed.length, 18);
   local.writeUInt32LE(body.length, 22);
   local.writeUInt16LE(name.length, 26);
-  const localRecord = Buffer.concat([local, name, body]);
+  const localRecord = Buffer.concat([local, name, compressed]);
 
   const central = Buffer.alloc(46);
   central.writeUInt32LE(0x02014b50, 0);
