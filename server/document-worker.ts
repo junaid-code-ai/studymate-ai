@@ -18,11 +18,11 @@ let wakeRequested = false;
 
 function withTimeout<T>(operation: (signal: AbortSignal) => Promise<T>, timeoutMs: number, message: string) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return operation(controller.signal).catch((error) => {
-    if (controller.signal.aborted) throw new Error(message);
-    throw error;
-  }).finally(() => clearTimeout(timer));
+  let timer: ReturnType<typeof setTimeout>;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error(message)); }, timeoutMs);
+    operation(controller.signal).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 async function processOne(documentId: number, userId: number) {
