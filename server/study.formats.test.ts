@@ -13,7 +13,7 @@ describe("document format detection", () => {
   });
 
   it("rejects unsupported formats", () => {
-    expect(() => getDocumentFormat("slides.docx")).toThrow(/unsupported file format/i);
+    expect(() => getDocumentFormat("slides.pptx")).toThrow(/unsupported file format/i);
   });
 });
 
