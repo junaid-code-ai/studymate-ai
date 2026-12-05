@@ -6,7 +6,6 @@ import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { storageDownload, storagePut } from "./storage";
 import {
-  claimDocumentProcessing,
   createDocument,
   getDocumentForUser,
   getDocumentForProcessing,
@@ -16,6 +15,7 @@ import {
 } from "./db";
 import { extractDocumentText, getDocumentFormat, generateMcqs, generateSummary, MAX_PROCESSABLE_TEXT_LENGTH } from "./study";
 import { Mcq } from "../drizzle/schema";
+import { wakeDocumentWorker } from "./document-worker";
 
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 const STORAGE_UPLOAD_TIMEOUT_MS = 120_000;
@@ -211,62 +211,24 @@ export const appRouter = router({
     process: protectedProcedure
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
-        const log = createOperationLogger("process");
-        log.mark("started");
         const existing = await getDocumentForProcessing(input.id, ctx.user.id);
         if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Study document not found." });
-        if (existing.processingStatus === "ready") return publicDocument(existing);
-
-        const claimed = await claimDocumentProcessing(existing.id, ctx.user.id);
-        if (!claimed) {
-          const current = await getDocumentForUser(existing.id, ctx.user.id);
-          if (!current) throw new TRPCError({ code: "NOT_FOUND", message: "Study document not found." });
-          return publicDocument(current);
+        if (existing.processingStatus === "ready" || existing.processingStatus === "processing" || existing.processingStatus === "queued") {
+          return publicDocument(existing);
         }
 
-        try {
-          log.mark("storage download started");
-          const data = await storageDownload(existing.fileKey, MAX_FILE_SIZE, STORAGE_PROCESS_TIMEOUT_MS);
-          log.mark("storage download completed");
-          log.mark("text extraction started");
-          const extractedText = await withTimeout(extractDocumentText(data, existing.fileName), EXTRACTION_TIMEOUT_MS, "Document text extraction timed out. Try splitting the file into smaller parts.");
-          log.mark("text extraction completed");
-          if (!extractedText.trim()) throw new Error("We could not find readable text in this file. Scanned PDFs are not supported in V1.");
-          if (extractedText.length > MAX_PROCESSABLE_TEXT_LENGTH) throw new Error("This file contains more readable text than V1 can safely process. Try splitting it into smaller files.");
-
-          log.mark("summary generation started");
-          await updateDocumentProcessing(existing.id, { processingStatus: "processing", processingStage: "generating" });
-          const summary = await withAbortableTimeout(
-            (signal) => generateSummary(extractedText, signal),
-            SUMMARY_TIMEOUT_MS,
-            "Summary generation timed out. The file is saved; try again or split it into smaller files.",
-          );
-          log.mark("summary generation completed");
-          log.mark("database save started");
-          await updateDocumentProcessing(existing.id, { processingStatus: "ready", processingStage: "completed", processingError: null, extractedText, summary, processingStartedAt: null });
-          log.mark("database save completed");
-          const ready = await getDocumentForUser(existing.id, ctx.user.id);
-          if (!ready) throw new Error("Processed document could not be reloaded");
-          return publicDocument(ready);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Document processing failed.";
-          log.fail(error);
-          try {
-            await updateDocumentProcessing(existing.id, {
-              processingStatus: "failed",
-              processingStage: "failed",
-              processingError: message.slice(0, 500),
-              extractedText: null,
-              summary: null,
-              processingStartedAt: null,
-            });
-          } catch (cleanupError) {
-            console.error("[StudyMate] Failed to persist document processing error", cleanupError);
-          }
-          const failed = await getDocumentForUser(existing.id, ctx.user.id);
-          if (!failed) throw new TRPCError({ code: "NOT_FOUND", message: "Study document not found." });
-          return publicDocument(failed);
-        }
+        await updateDocumentProcessing(existing.id, {
+          processingStatus: "queued",
+          processingStage: "queued",
+          processingError: null,
+          processingStartedAt: null,
+          extractedText: null,
+          summary: null,
+        });
+        wakeDocumentWorker();
+        const queued = await getDocumentForUser(existing.id, ctx.user.id);
+        if (!queued) throw new TRPCError({ code: "NOT_FOUND", message: "Study document not found." });
+        return publicDocument(queued);
       }),
 
     generateMcqs: protectedProcedure
