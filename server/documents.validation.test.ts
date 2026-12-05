@@ -36,7 +36,7 @@ describe("documents validation", () => {
       }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
-      message: "This PDF exceeds the 50 MB limit. Choose a smaller file.",
+      message: "This file exceeds the 50 MB limit. Choose a smaller file.",
     });
   });
 
@@ -53,13 +53,13 @@ describe("documents validation", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("rejects non-PDF uploads before storage or AI processing", async () => {
+  it("rejects unsupported PowerPoint uploads before storage or AI processing", async () => {
     const caller = appRouter.createCaller(createContext(sampleUser));
 
     await expect(
       caller.documents.upload({
-        fileName: "notes.txt",
-        mimeType: "text/plain",
+        fileName: "slides.pptx",
+        mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         sizeBytes: 4,
         dataBase64: "dGVzdA==",
       }),

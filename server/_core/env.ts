@@ -7,4 +7,7 @@ export const ENV = {
   isProduction: process.env.NODE_ENV === "production",
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
+  // Override per deployment without changing source. Gemini Flash is the
+  // low-latency default for StudyMate's structured study-generation tasks.
+  studyModel: process.env.STUDYMATE_MODEL ?? "gemini-2.5-flash",
 };

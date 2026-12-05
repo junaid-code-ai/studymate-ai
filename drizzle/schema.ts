@@ -36,6 +36,7 @@ export const documents = mysqlTable("documents", {
   summary: mediumtext("summary"),
   mcqsJson: mediumtext("mcqsJson"),
   processingStatus: varchar("processingStatus", { length: 32 }).default("uploaded").notNull(),
+  processingStage: varchar("processingStage", { length: 32 }).default("queued").notNull(),
   processingError: text("processingError"),
   processingStartedAt: timestamp("processingStartedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

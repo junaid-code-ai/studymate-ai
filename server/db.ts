@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { documents, InsertDocument, users, InsertUser } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -87,6 +87,7 @@ export async function listDocumentsForUser(userId: number) {
       summary: documents.summary,
       mcqsJson: documents.mcqsJson,
       processingStatus: documents.processingStatus,
+      processingStage: documents.processingStage,
       processingError: documents.processingError,
       createdAt: documents.createdAt,
       updatedAt: documents.updatedAt,
@@ -107,6 +108,7 @@ export async function getDocumentForUser(documentId: number, userId: number) {
       summary: documents.summary,
       mcqsJson: documents.mcqsJson,
       processingStatus: documents.processingStatus,
+      processingStage: documents.processingStage,
       processingError: documents.processingError,
       createdAt: documents.createdAt,
       updatedAt: documents.updatedAt,
@@ -145,6 +147,7 @@ export async function updateDocumentProcessing(
   documentId: number,
   values: {
     processingStatus: string;
+    processingStage?: string;
     processingError?: string | null;
     extractedText?: string | null;
     summary?: string | null;
@@ -162,7 +165,7 @@ export async function claimDocumentProcessing(documentId: number, userId: number
   const staleBefore = new Date(Date.now() - 3 * 60 * 1000);
   const result = await db
     .update(documents)
-    .set({ processingStatus: "processing", processingError: null, processingStartedAt: new Date() })
+    .set({ processingStatus: "processing", processingStage: "extracting", processingError: null, processingStartedAt: new Date() })
     .where(
       and(
         eq(documents.id, documentId),
@@ -170,5 +173,36 @@ export async function claimDocumentProcessing(documentId: number, userId: number
         or(ne(documents.processingStatus, "processing"), isNull(documents.processingStartedAt), lt(documents.processingStartedAt, staleBefore)),
       ),
     );
+  return Number((result as { affectedRows?: number }).affectedRows ?? 0) > 0;
+}
+
+
+/** Small DB-backed work queue. The document row itself is the durable queue record. */
+export async function listQueuedDocuments(limit = 5) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({ id: documents.id, userId: documents.userId })
+    .from(documents)
+    .where(or(eq(documents.processingStatus, "queued"), eq(documents.processingStatus, "uploaded"), and(eq(documents.processingStatus, "processing"), or(isNull(documents.processingStartedAt), lt(documents.processingStartedAt, new Date(Date.now() - 3 * 60 * 1000))))))
+    .orderBy(asc(documents.createdAt))
+    .limit(limit);
+}
+
+export async function claimQueuedDocument(documentId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const staleBefore = new Date(Date.now() - 3 * 60 * 1000);
+  const result = await db
+    .update(documents)
+    .set({ processingStatus: "processing", processingStage: "extracting", processingError: null, processingStartedAt: new Date() })
+    .where(and(
+      eq(documents.id, documentId),
+      or(
+        eq(documents.processingStatus, "queued"),
+        eq(documents.processingStatus, "uploaded"),
+        and(eq(documents.processingStatus, "processing"), or(isNull(documents.processingStartedAt), lt(documents.processingStartedAt, staleBefore))),
+      ),
+    ));
   return Number((result as { affectedRows?: number }).affectedRows ?? 0) > 0;
 }
