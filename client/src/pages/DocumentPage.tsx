@@ -46,11 +46,11 @@ export default function DocumentPage() {
   const document = documentQuery.data;
   const questions = document?.mcqs ?? [];
   const isReady = document?.processingStatus === "ready";
-  const isProcessing = document?.processingStatus === "uploaded" || document?.processingStatus === "processing";
+  const isProcessing = document?.processingStatus === "uploaded" || document?.processingStatus === "queued" || document?.processingStatus === "processing";
   const processingLabel = document?.processingStage === "extracting" ? "Extracting text…" : document?.processingStage === "generating" ? "Generating your study guide…" : "Queued for processing…";
 
   useEffect(() => {
-    if ((document?.processingStatus === "uploaded" || document?.processingStatus === "processing") && !processStarted.current) {
+    if ((document?.processingStatus === "uploaded" || document?.processingStatus === "queued" || document?.processingStatus === "processing") && !processStarted.current) {
       processStarted.current = true;
       processMutation.mutate({ id });
     }
