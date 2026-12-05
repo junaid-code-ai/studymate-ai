@@ -116,7 +116,7 @@ function decodeXmlText(value: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)));
 }
 
@@ -166,13 +166,13 @@ function extractDocxXml(data: Buffer): string {
 
 export function extractDocxText(data: Buffer): string {
   const xml = extractDocxXml(data);
-  const paragraphs = xml.match(/<w:p(?:\\s[^>]*)?>[\\s\\S]*?<\\/w:p>/g) ?? [];
+  const paragraphs = xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g) ?? [];
   const text = paragraphs.map((paragraph) => {
-    const withBreaks = paragraph.replace(/<w:tab\\b[^>]*\\/>/g, "\\t").replace(/<w:br\\b[^>]*\\/>/g, "\\n");
-    return [...withBreaks.matchAll(/<w:t(?:\\s[^>]*)?>([\\s\\S]*?)<\\/w:t>/g)]
+    const withBreaks = paragraph.replace(/<w:tab\b[^>]*\/>/g, "\t").replace(/<w:br\b[^>]*\/>/g, "\n");
+    return [...withBreaks.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]
       .map((match) => decodeXmlText(match[1]))
       .join("");
-  }).join("\\n").trim();
+  }).join("\n").trim();
   if (!text) throw new Error("We could not find readable text in this DOCX file.");
   return text;
 }
