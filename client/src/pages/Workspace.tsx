@@ -140,7 +140,7 @@ export default function Workspace() {
     setStage("uploading");
     await uploadMutation.mutateAsync({
       fileName: file.name,
-      mimeType: file.type || (file.name.toLowerCase().endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf"),
+      mimeType: file.type || ({ pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", txt: "text/plain", md: "text/markdown", csv: "text/csv" }[file.name.toLowerCase().split(".").pop() as "pdf" | "docx" | "txt" | "md" | "csv"] ?? "application/octet-stream"),
       sizeBytes: file.size,
       dataBase64: dataUrl.split(",")[1] ?? "",
     });
