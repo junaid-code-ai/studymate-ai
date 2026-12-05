@@ -36,7 +36,7 @@ describe("documents validation", () => {
       }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
-      message: "This PDF exceeds the 50 MB limit. Choose a smaller file.",
+      message: "This file exceeds the 50 MB limit. Choose a smaller file.",
     });
   });
 
