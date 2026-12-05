@@ -6,7 +6,7 @@ import {
 } from "./db";
 import { storageDownload } from "./storage";
 import { extractDocumentText, generateSummary, MAX_PROCESSABLE_TEXT_LENGTH } from "./study";
-import { MAX_FILE_SIZE } from "./routers";
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 const POLL_INTERVAL_MS = 5_000;
 const DOWNLOAD_TIMEOUT_MS = 45_000;
@@ -31,7 +31,7 @@ async function processOne(documentId: number, userId: number) {
     const document = await getDocumentForProcessing(documentId, userId);
     if (!document) return;
     console.info("[StudyMate worker] started", { logId, documentId });
-    const data = await withTimeout(async (signal) => {
+    const data = await withTimeout(async (_signal) => {
       const download = storageDownload(document.fileKey, MAX_FILE_SIZE, DOWNLOAD_TIMEOUT_MS);
       return download;
     }, DOWNLOAD_TIMEOUT_MS + 1_000, "Document download timed out.");
