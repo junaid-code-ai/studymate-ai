@@ -98,6 +98,35 @@ export function chunkText(text: string, chunkSize = SUMMARY_CHUNK_SIZE): string[
   return chunks;
 }
 
+export type SupportedDocumentFormat = "pdf" | "txt" | "md" | "csv";
+
+export function getDocumentFormat(fileName: string): SupportedDocumentFormat {
+  const extension = fileName.toLowerCase().split(".").pop();
+  if (extension === "pdf" || extension === "txt" || extension === "md" || extension === "csv") {
+    return extension;
+  }
+  throw new Error("Unsupported file format. Upload a PDF, TXT, Markdown, or CSV file.");
+}
+
+export async function extractDocumentText(data: Buffer, fileName: string): Promise<string> {
+  const format = getDocumentFormat(fileName);
+  if (format === "pdf") {
+    if (data.subarray(0, 4).toString() !== "%PDF") throw new Error("The uploaded file is not a valid PDF.");
+    return extractPdfText(data);
+  }
+
+  if (data.length === 0) throw new Error("The uploaded file is empty.");
+  let decoded: string;
+  try {
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    throw new Error("This text file is not valid UTF-8. Save it as UTF-8 and upload it again.");
+  }
+  const normalized = decoded.replace(/^\uFEFF/, "").replace(/\u0000/g, "").replace(/\r\n?/g, "\n").trim();
+  if (!normalized) throw new Error("We could not find readable text in this file.");
+  return normalized;
+}
+
 export async function extractPdfText(data: Buffer): Promise<string> {
   const parser = new PDFParse({ data });
   try {
