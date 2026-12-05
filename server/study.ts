@@ -169,7 +169,7 @@ export function extractDocxText(data: Buffer): string {
   const paragraphs = xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g) ?? [];
   const text = paragraphs.map((paragraph) => {
     const withBreaks = paragraph.replace(/<w:tab\b[^>]*\/>/g, "\t").replace(/<w:br\b[^>]*\/>/g, "\n");
-    return [...withBreaks.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)]
+    return Array.from(withBreaks.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g))
       .map((match) => decodeXmlText(match[1]))
       .join("");
   }).join("\n").trim();
