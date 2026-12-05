@@ -1,11 +1,12 @@
 import { PDFParse } from "pdf-parse";
 import { invokeLLM } from "./_core/llm";
 import { Mcq } from "../drizzle/schema";
+import { ENV } from "./_core/env";
 
 const SUMMARY_CHUNK_SIZE = 60_000;
 const MAX_SUMMARY_CHUNKS = 10;
 export const MAX_PROCESSABLE_TEXT_LENGTH = SUMMARY_CHUNK_SIZE * MAX_SUMMARY_CHUNKS;
-const STUDY_MODEL = "claude-haiku-4-5";
+const STUDY_MODEL = ENV.studyModel;
 
 const summarySchema = {
   type: "object",
