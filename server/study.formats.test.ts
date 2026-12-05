@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deflateRawSync } from "node:zlib";
 import { extractDocumentText, extractDocxText, getDocumentFormat } from "./study";
 
 describe("document format detection", () => {
@@ -42,6 +43,7 @@ describe("text document extraction", () => {
 function createStoredZipEntry(fileName: string, contents: string): Buffer {
   const name = Buffer.from(fileName);
   const body = Buffer.from(contents, "utf8");
+  const compressed = deflateRawSync(body);
   const crc32 = (buffer: Buffer) => {
     let crc = 0xffffffff;
     for (const byte of buffer) {
@@ -54,8 +56,9 @@ function createStoredZipEntry(fileName: string, contents: string): Buffer {
   const local = Buffer.alloc(30);
   local.writeUInt32LE(0x04034b50, 0);
   local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
   local.writeUInt32LE(crc, 14);
-  local.writeUInt32LE(body.length, 18);
+  local.writeUInt32LE(compressed.length, 18);
   local.writeUInt32LE(body.length, 22);
   local.writeUInt16LE(name.length, 26);
   const localRecord = Buffer.concat([local, name, body]);
@@ -64,8 +67,9 @@ function createStoredZipEntry(fileName: string, contents: string): Buffer {
   central.writeUInt32LE(0x02014b50, 0);
   central.writeUInt16LE(20, 4);
   central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
   central.writeUInt32LE(crc, 16);
-  central.writeUInt32LE(body.length, 20);
+  central.writeUInt32LE(compressed.length, 20);
   central.writeUInt32LE(body.length, 24);
   central.writeUInt16LE(name.length, 28);
   const centralRecord = Buffer.concat([central, name]);
