@@ -184,7 +184,7 @@ export async function listQueuedDocuments(limit = 5) {
   return db
     .select({ id: documents.id, userId: documents.userId })
     .from(documents)
-    .where(or(eq(documents.processingStatus, "queued"), eq(documents.processingStatus, "uploaded"), and(eq(documents.processingStatus, "processing"), lt(documents.processingStartedAt, new Date(Date.now() - 3 * 60 * 1000)))))
+    .where(or(eq(documents.processingStatus, "queued"), eq(documents.processingStatus, "uploaded"), and(eq(documents.processingStatus, "processing"), or(isNull(documents.processingStartedAt), lt(documents.processingStartedAt, new Date(Date.now() - 3 * 60 * 1000))))))
     .orderBy(desc(documents.createdAt))
     .limit(limit);
 }
@@ -201,7 +201,7 @@ export async function claimQueuedDocument(documentId: number) {
       or(
         eq(documents.processingStatus, "queued"),
         eq(documents.processingStatus, "uploaded"),
-        and(eq(documents.processingStatus, "processing"), lt(documents.processingStartedAt, staleBefore)),
+        and(eq(documents.processingStatus, "processing"), or(isNull(documents.processingStartedAt), lt(documents.processingStartedAt, staleBefore))),
       ),
     ));
   return Number((result as { affectedRows?: number }).affectedRows ?? 0) > 0;
