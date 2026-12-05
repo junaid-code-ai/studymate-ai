@@ -13,6 +13,7 @@ describe("public document projection", () => {
       summary: "A short summary",
       mcqsJson: null,
       processingStatus: "ready",
+      processingStage: "completed",
       processingError: null,
       createdAt: new Date(),
       updatedAt: new Date(),
