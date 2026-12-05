@@ -175,3 +175,34 @@ export async function claimDocumentProcessing(documentId: number, userId: number
     );
   return Number((result as { affectedRows?: number }).affectedRows ?? 0) > 0;
 }
+
+
+/** Small DB-backed work queue. The document row itself is the durable queue record. */
+export async function listQueuedDocuments(limit = 5) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({ id: documents.id, userId: documents.userId })
+    .from(documents)
+    .where(or(eq(documents.processingStatus, "queued"), eq(documents.processingStatus, "uploaded")))
+    .orderBy(desc(documents.createdAt))
+    .limit(limit);
+}
+
+export async function claimQueuedDocument(documentId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const staleBefore = new Date(Date.now() - 3 * 60 * 1000);
+  const result = await db
+    .update(documents)
+    .set({ processingStatus: "processing", processingStage: "extracting", processingError: null, processingStartedAt: new Date() })
+    .where(and(
+      eq(documents.id, documentId),
+      or(
+        eq(documents.processingStatus, "queued"),
+        eq(documents.processingStatus, "uploaded"),
+        and(eq(documents.processingStatus, "processing"), lt(documents.processingStartedAt, staleBefore)),
+      ),
+    ));
+  return Number((result as { affectedRows?: number }).affectedRows ?? 0) > 0;
+}
