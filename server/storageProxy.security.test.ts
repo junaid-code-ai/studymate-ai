@@ -19,7 +19,7 @@ function makeRequest(key: string) {
 
 function makeDependencies(overrides: Partial<StorageProxyDependencies> = {}) {
   return {
-    authenticate: vi.fn(async () => ({ user: { id: 12 } } as Awaited<ReturnType<typeof createContext>>)),
+    authenticate: vi.fn(async () => ({ user: { id: 12 } } as unknown as Awaited<ReturnType<typeof createContext>>)),
     isOwned: vi.fn(async () => true),
     fetcher: vi.fn(async () => ({
       ok: true,
