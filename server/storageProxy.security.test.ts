@@ -70,6 +70,48 @@ describe("storage proxy access control", () => {
     expect(dependencies.fetcher).not.toHaveBeenCalled();
   });
 
+  it("fails closed when the ownership database is unavailable", async () => {
+    const dependencies = makeDependencies({
+      isOwned: vi.fn(async () => { throw new Error("database unavailable"); }),
+    });
+    const response = makeResponse();
+
+    await createStorageProxyHandler(dependencies)(makeRequest(ownedKey), response);
+
+    expect(response.status).toHaveBeenCalledWith(503);
+    expect(dependencies.fetcher).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-HTTPS signed download URLs", async () => {
+    const dependencies = makeDependencies({
+      fetcher: vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ url: "http://files.example/signed-download" }),
+      } as Response)),
+    });
+    const response = makeResponse();
+
+    await createStorageProxyHandler(dependencies)(makeRequest(ownedKey), response);
+
+    expect(response.status).toHaveBeenCalledWith(502);
+    expect(response.redirect).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed signed download URLs", async () => {
+    const dependencies = makeDependencies({
+      fetcher: vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ url: "not-a-url" }),
+      } as Response)),
+    });
+    const response = makeResponse();
+
+    await createStorageProxyHandler(dependencies)(makeRequest(ownedKey), response);
+
+    expect(response.status).toHaveBeenCalledWith(502);
+    expect(response.redirect).not.toHaveBeenCalled();
+  });
+
   it("redirects only after ownership is confirmed and disables caching/referrers", async () => {
     const dependencies = makeDependencies();
     const response = makeResponse();
