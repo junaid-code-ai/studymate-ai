@@ -37,7 +37,7 @@ const ownedKey = "12/documents/123e4567-e89b-42d3-a456-426614174000-notes.pdf";
 describe("storage proxy access control", () => {
   it("rejects unauthenticated requests before checking storage", async () => {
     const dependencies = makeDependencies({
-      authenticate: vi.fn(async () => ({ user: null } as Awaited<ReturnType<typeof createContext>>)),
+      authenticate: vi.fn(async () => null),
     });
     const response = makeResponse();
 
