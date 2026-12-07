@@ -96,6 +96,18 @@ export async function listDocumentsForUser(userId: number) {
     .orderBy(desc(documents.createdAt));
 }
 
+/** True only when the exact storage key belongs to the authenticated user. */
+export async function isDocumentOwnedByUser(fileKey: string, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  const result = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(and(eq(documents.fileKey, fileKey), eq(documents.userId, userId)))
+    .limit(1);
+  return result.length > 0;
+}
+
 export async function getDocumentForUser(documentId: number, userId: number) {
   const db = await getDb();
   if (!db) return undefined;
