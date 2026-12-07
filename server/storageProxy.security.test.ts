@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 import { createStorageProxyHandler, type StorageProxyDependencies } from "./_core/storageProxy";
 import { authenticateRequest } from "./_core/context";
+import type { User } from "../drizzle/schema";
 
 function makeResponse() {
   const response = {
@@ -19,7 +20,7 @@ function makeRequest(key: string) {
 
 function makeDependencies(overrides: Partial<StorageProxyDependencies> = {}) {
   return {
-    authenticate: vi.fn(async () => ({ user: { id: 12 } } as unknown as Awaited<ReturnType<typeof authenticateRequest>>)),
+    authenticate: vi.fn(async () => ({ id: 12 } as User)),
     isOwned: vi.fn(async () => true),
     fetcher: vi.fn(async () => ({
       ok: true,
