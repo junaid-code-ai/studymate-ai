@@ -8,21 +8,21 @@ export type TrpcContext = {
   user: User | null;
 };
 
+export async function authenticateRequest(req: CreateExpressContextOptions["req"]): Promise<User | null> {
+  try {
+    return await sdk.authenticateRequest(req);
+  } catch {
+    // Authentication is optional for public procedures and routes.
+    return null;
+  }
+}
+
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
-  let user: User | null = null;
-
-  try {
-    user = await sdk.authenticateRequest(opts.req);
-  } catch (error) {
-    // Authentication is optional for public procedures.
-    user = null;
-  }
-
   return {
     req: opts.req,
     res: opts.res,
-    user,
+    user: await authenticateRequest(opts.req),
   };
 }
