@@ -1,10 +1,10 @@
 import type { Express, Request, Response } from "express";
 import { ENV } from "./env";
-import { createContext } from "./context";
+import { authenticateRequest } from "./context";
 import { isDocumentOwnedByUser } from "../db";
 
 export type StorageProxyDependencies = {
-  authenticate: typeof createContext;
+  authenticate: typeof authenticateRequest;
   isOwned: typeof isDocumentOwnedByUser;
   fetcher: typeof fetch;
   forgeApiUrl: string;
@@ -22,7 +22,7 @@ export function isValidStorageKey(key: string, userId: number) {
 
 export function createStorageProxyHandler(
   dependencies: StorageProxyDependencies = {
-    authenticate: createContext,
+    authenticate: authenticateRequest,
     isOwned: isDocumentOwnedByUser,
     fetcher: fetch,
     forgeApiUrl: ENV.forgeApiUrl,
@@ -30,9 +30,9 @@ export function createStorageProxyHandler(
   },
 ) {
   return async (req: Request, res: Response) => {
-    let user: Awaited<ReturnType<typeof createContext>>["user"] = null;
+    let user: Awaited<ReturnType<typeof authenticateRequest>> = null;
     try {
-      ({ user } = await dependencies.authenticate({ req, res }));
+      user = await dependencies.authenticate(req);
     } catch {
       res.status(401).send("Authentication required");
       return;
