@@ -3,7 +3,7 @@ import { ENV } from "./env";
 import { createContext } from "./context";
 import { isDocumentOwnedByUser } from "../db";
 
-type StorageProxyDependencies = {
+export type StorageProxyDependencies = {
   authenticate: typeof createContext;
   isOwned: typeof isDocumentOwnedByUser;
   fetcher: typeof fetch;
@@ -30,7 +30,7 @@ export function createStorageProxyHandler(
   },
 ) {
   return async (req: Request, res: Response) => {
-    let user;
+    let user: Awaited<ReturnType<typeof createContext>>["user"] = null;
     try {
       ({ user } = await dependencies.authenticate({ req, res }));
     } catch {
