@@ -171,7 +171,10 @@ export async function updateDocumentProcessing(
 export async function claimDocumentProcessing(documentId: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  const staleBefore = new Date(Date.now() - 3 * 60 * 1000);
+  // Processing can take up to several minutes (download + extraction + AI calls).
+  // A three-minute lease allowed a second request to steal a healthy job mid-run.
+  // Keep recovery for crashed jobs, but leave enough headroom for the full pipeline.
+  const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
   const result = await db
     .update(documents)
     .set({ processingStatus: "processing", processingError: null, processingStartedAt: new Date() })
