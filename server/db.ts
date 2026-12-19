@@ -96,6 +96,18 @@ export async function listDocumentsForUser(userId: number) {
     .orderBy(desc(documents.createdAt));
 }
 
+/** Resolve a private storage object only when it belongs to the authenticated user. */
+export async function getDocumentByFileKeyForUser(fileKey: string, userId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(and(eq(documents.fileKey, fileKey), eq(documents.userId, userId)))
+    .limit(1);
+  return result[0];
+}
+
 export async function getDocumentForUser(documentId: number, userId: number) {
   const db = await getDb();
   if (!db) return undefined;
