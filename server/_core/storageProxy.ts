@@ -40,7 +40,7 @@ export function registerStorageProxy(app: Express) {
 
       const forgeUrl = new URL(
         "v1/storage/presign/get",
-        ENV.forgeApiUrl.replace(/\\/+$/, "") + "/",
+        ENV.forgeApiUrl.replace(/\/+$/, "") + "/",
       );
       forgeUrl.searchParams.set("path", key);
 
