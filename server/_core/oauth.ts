@@ -1,4 +1,5 @@
 import { COOKIE_NAME, ONE_YEAR_MS, OAUTH_STATE_COOKIE, decodeOAuthState } from "@shared/const";
+import { timingSafeEqual } from "node:crypto";
 import { parse as parseCookieHeader } from "cookie";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
@@ -20,12 +21,24 @@ export function registerOAuthRoutes(app: Express) {
       return;
     }
 
-    // CSRF guard: the nonce in `state` must match the one-time cookie that
-    // startLogin set in the browser that began this login. An attacker can
-    // forge `state`, but cannot plant this cookie in the victim's browser.
-    const { nonce } = decodeOAuthState(state);
+    // CSRF guard: state must match the one-time nonce cookie created when
+    // login began. Reject malformed state and compare equal-length values in
+    // constant time to avoid leaking nonce-prefix information.
+    let nonce: string | undefined;
+    try {
+      nonce = decodeOAuthState(state).nonce;
+    } catch {
+      res.status(403).json({ error: "invalid oauth state" });
+      return;
+    }
     const expectedNonce = parseCookieHeader(req.headers.cookie ?? "")[OAUTH_STATE_COOKIE];
-    if (!nonce || nonce !== expectedNonce) {
+    const nonceBuffer = Buffer.from(nonce ?? "", "utf8");
+    const expectedBuffer = Buffer.from(expectedNonce ?? "", "utf8");
+    if (
+      nonceBuffer.length === 0 ||
+      nonceBuffer.length !== expectedBuffer.length ||
+      !timingSafeEqual(nonceBuffer, expectedBuffer)
+    ) {
       res.status(403).json({ error: "invalid oauth state" });
       return;
     }
