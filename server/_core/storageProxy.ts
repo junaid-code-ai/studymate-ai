@@ -26,17 +26,17 @@ export function registerStorageProxy(app: Express) {
       return;
     }
 
-    if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-      res.status(500).send("Storage proxy not configured");
-      return;
-    }
-
     try {
       const document = await getDocumentByFileKeyForUser(key, user.id);
       if (!document) {
         res.status(404).send("File not found");
         return;
       }
+
+    if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
+      res.status(500).send("Storage proxy not configured");
+      return;
+    }
 
       const forgeUrl = new URL(
         "v1/storage/presign/get",
