@@ -1,8 +1,10 @@
 import express from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const authenticateRequest = vi.fn();
-const getDocumentByFileKeyForUser = vi.fn();
+const { authenticateRequest, getDocumentByFileKeyForUser } = vi.hoisted(() => ({
+  authenticateRequest: vi.fn(),
+  getDocumentByFileKeyForUser: vi.fn(),
+}));
 
 vi.mock("./sdk", () => ({
   sdk: { authenticateRequest: (...args: unknown[]) => authenticateRequest(...args) },
