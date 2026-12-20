@@ -151,7 +151,40 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
+function vitePluginOptionalAnalytics(): Plugin {
+  return {
+    name: "optional-analytics",
+    transformIndexHtml(html) {
+      const endpoint = process.env.VITE_ANALYTICS_ENDPOINT;
+      const websiteId = process.env.VITE_ANALYTICS_WEBSITE_ID;
+      if (!endpoint || !websiteId) return html;
+
+      let parsedEndpoint: URL;
+      try {
+        parsedEndpoint = new URL(endpoint);
+      } catch {
+        return html;
+      }
+
+      const safeWebsiteId = websiteId.trim();
+      if (
+        parsedEndpoint.protocol !== "https:" ||
+        parsedEndpoint.username ||
+        parsedEndpoint.password ||
+        !/^[A-Za-z0-9_-]{1,128}$/.test(safeWebsiteId)
+      ) {
+        return html;
+      }
+
+      const basePath = parsedEndpoint.pathname.replace(/\/+$/, "");
+      const scriptUrl = `${parsedEndpoint.origin}${basePath}/umami`;
+      const scriptTag = `<script defer src="${scriptUrl}" data-website-id="${safeWebsiteId}"></script>`;
+      return html.replace("</body>", `  ${scriptTag}\n  </body>`);
+    },
+  };
+}
+
+const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginOptionalAnalytics(), vitePluginManusDebugCollector()];
 
 export default defineConfig({
   plugins,
