@@ -96,6 +96,18 @@ export async function listDocumentsForUser(userId: number) {
     .orderBy(desc(documents.createdAt));
 }
 
+/** True only when the exact storage key belongs to the authenticated user. */
+export async function isDocumentOwnedByUser(fileKey: string, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not available");
+  const result = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(and(eq(documents.fileKey, fileKey), eq(documents.userId, userId)))
+    .limit(1);
+  return result.length > 0;
+}
+
 export async function getDocumentForUser(documentId: number, userId: number) {
   const db = await getDb();
   if (!db) return undefined;
@@ -129,20 +141,21 @@ export async function getDocumentForProcessing(documentId: number, userId: numbe
   return result[0];
 }
 
-export async function updateDocumentSummary(documentId: number, summary: string) {
+export async function updateDocumentSummary(documentId: number, userId: number, summary: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.update(documents).set({ summary }).where(eq(documents.id, documentId));
+  await db.update(documents).set({ summary }).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
 }
 
-export async function updateDocumentMcqs(documentId: number, mcqsJson: string) {
+export async function updateDocumentMcqs(documentId: number, userId: number, mcqsJson: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.update(documents).set({ mcqsJson }).where(eq(documents.id, documentId));
+  await db.update(documents).set({ mcqsJson }).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
 }
 
 export async function updateDocumentProcessing(
   documentId: number,
+  userId: number,
   values: {
     processingStatus: string;
     processingError?: string | null;
@@ -153,13 +166,16 @@ export async function updateDocumentProcessing(
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.update(documents).set(values).where(eq(documents.id, documentId));
+  await db.update(documents).set(values).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
 }
 
 export async function claimDocumentProcessing(documentId: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  const staleBefore = new Date(Date.now() - 3 * 60 * 1000);
+  // Processing can take up to several minutes (download + extraction + AI calls).
+  // A three-minute lease allowed a second request to steal a healthy job mid-run.
+  // Keep recovery for crashed jobs, but leave enough headroom for the full pipeline.
+  const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
   const result = await db
     .update(documents)
     .set({ processingStatus: "processing", processingError: null, processingStartedAt: new Date() })

@@ -8,9 +8,10 @@ import viteConfig from "../../vite.config";
 
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
+    ...viteConfig.server,
     middlewareMode: true,
     hmr: { server },
-    allowedHosts: true as const,
+    allowedHosts: viteConfig.server?.allowedHosts ?? ["localhost", "127.0.0.1"],
   };
 
   const vite = await createViteServer({
@@ -22,7 +23,11 @@ export async function setupVite(app: Express, server: Server) {
 
   app.use(vite.middlewares);
   app.use("*", async (req, res, next) => {
-    const url = req.originalUrl;
+    // Normalize the request URL before passing it to Vite's HTML transformer.
+    // In particular, do not pass attacker-controlled leading double slashes.
+    const parsedUrl = new URL(req.originalUrl, "http://localhost");
+    const safePath = parsedUrl.pathname.replace(/^(?:\/|%2f){2,}/i, "/");
+    const url = `${safePath}${parsedUrl.search}`;
 
     try {
       const clientTemplate = path.resolve(
