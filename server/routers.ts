@@ -232,7 +232,7 @@ export const appRouter = router({
           );
           log.mark("summary generation completed");
           log.mark("database save started");
-          await updateDocumentProcessing(existing.id, { processingStatus: "ready", processingError: null, extractedText, summary, processingStartedAt: null });
+          await updateDocumentProcessing(existing.id, ctx.user.id, { processingStatus: "ready", processingError: null, extractedText, summary, processingStartedAt: null });
           log.mark("database save completed");
           const ready = await getDocumentForUser(existing.id, ctx.user.id);
           if (!ready) throw new Error("Processed document could not be reloaded");
@@ -241,7 +241,7 @@ export const appRouter = router({
           const message = error instanceof Error ? error.message : "Document processing failed.";
           log.fail(error);
           try {
-            await updateDocumentProcessing(existing.id, {
+            await updateDocumentProcessing(existing.id, ctx.user.id, {
               processingStatus: "failed",
               processingError: message.slice(0, 500),
               extractedText: null,
@@ -267,7 +267,7 @@ export const appRouter = router({
         }
         try {
           const questions = await withTimeout(generateMcqs(document.extractedText), 60_000, "MCQ generation timed out. Please try again.");
-          await updateDocumentMcqs(document.id, JSON.stringify(questions));
+          await updateDocumentMcqs(document.id, ctx.user.id, JSON.stringify(questions));
           return { ...publicDocument(document), mcqs: questions };
         } catch (error) {
           console.error("[StudyMate] MCQ generation failed", error);

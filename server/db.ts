@@ -141,20 +141,21 @@ export async function getDocumentForProcessing(documentId: number, userId: numbe
   return result[0];
 }
 
-export async function updateDocumentSummary(documentId: number, summary: string) {
+export async function updateDocumentSummary(documentId: number, userId: number, summary: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.update(documents).set({ summary }).where(eq(documents.id, documentId));
+  await db.update(documents).set({ summary }).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
 }
 
-export async function updateDocumentMcqs(documentId: number, mcqsJson: string) {
+export async function updateDocumentMcqs(documentId: number, userId: number, mcqsJson: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.update(documents).set({ mcqsJson }).where(eq(documents.id, documentId));
+  await db.update(documents).set({ mcqsJson }).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
 }
 
 export async function updateDocumentProcessing(
   documentId: number,
+  userId: number,
   values: {
     processingStatus: string;
     processingError?: string | null;
@@ -165,7 +166,7 @@ export async function updateDocumentProcessing(
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database is not available");
-  await db.update(documents).set(values).where(eq(documents.id, documentId));
+  await db.update(documents).set(values).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
 }
 
 export async function claimDocumentProcessing(documentId: number, userId: number) {
