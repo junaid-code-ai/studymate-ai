@@ -76,6 +76,7 @@ export function createStorageProxyHandler(
 
       const forgeResp = await dependencies.fetcher(forgeUrl, {
         headers: { Authorization: `Bearer ${dependencies.forgeApiKey}` },
+        signal: AbortSignal.timeout(15_000),
       });
 
       if (!forgeResp.ok) {
