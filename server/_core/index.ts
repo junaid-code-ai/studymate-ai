@@ -31,10 +31,19 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
-  // A 50 MB PDF is roughly 67 MB when transported as base64 JSON.
-  // Keep the product limit at 50 MB while leaving request-body headroom.
-  app.use(express.json({ limit: "75mb" }));
-  app.use(express.urlencoded({ limit: "75mb", extended: true }));
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    if (process.env.NODE_ENV === "production") {
+      res.setHeader("Strict-Transport-Security", "max-age=15552000");
+    }
+    next();
+  });
+  // Compressed request bodies are not required by this API. Disabling inflation
+  // mitigates CVE-2026-111181 until body-parser is upgraded in the lockfile.
+  app.use(express.json({ limit: "75mb", inflate: false }));
+  app.use(express.urlencoded({ limit: "75mb", extended: true, inflate: false }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   // tRPC API
