@@ -9,6 +9,10 @@ This document tracks work that cannot be safely completed from the application r
 - Document update helpers require both document ID and owner ID.
 - Session tokens are checked against the configured application ID; OAuth state nonce comparison is timing-safe.
 - body-parser is pinned to 1.20.9 and Vite to 7.3.8 in the regenerated lockfile. Compressed request bodies are also rejected as defense-in-depth.
+- Express 4.22.3 and proxy-addr 2.0.8 address the Express request-proxy advisory.
+- Vitest 4.1.12 removes the vulnerable Vitest 2.x/Vite 5.x/tinypool test dependency chain.
+- Updated tRPC, MySQL2, Drizzle ORM, Axios, Zod, NanoID, PostCSS, Rollup, DOMPurify, Browserslist and source-map-js to patched versions.
+- Removed unused AWS SDK packages that pulled in vulnerable fast-xml-parser, plus unused package-manager/tool dependencies.
 - Development Vite request paths are normalized and allowed hosts are restricted to the configured list.
 - The development debug collector is dev-only and redacts authorization/cookie headers before logging.
 - Processing recovery lease increased from 3 to 10 minutes.
