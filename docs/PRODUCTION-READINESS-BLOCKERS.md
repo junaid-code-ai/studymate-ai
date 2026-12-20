@@ -4,10 +4,18 @@ This document tracks work that cannot be safely completed from the application r
 
 ## Completed in source / CI
 
-- Storage download proxy requires an authenticated session and verifies the exact storage key belongs to that user (see PR #3).
-- The proxy fails closed when ownership lookup fails and rejects non-HTTPS signed download URLs.
-- CI for PR #3 has passed type-check, tests, and production build.
-- Processing recovery lease increased from 3 to 10 minutes. The processing pipeline can take longer than three minutes, so the old lease could allow a second request to claim a healthy in-flight job.
+- Storage download proxy requires an authenticated session and verifies the exact storage key belongs to that user.
+- The proxy fails closed when ownership lookup fails, rejects malformed/non-HTTPS signed download URLs, disables caching/referrer leakage, and bounds the presign request timeout.
+- Document update helpers require both document ID and owner ID.
+- Session tokens are checked against the configured application ID; OAuth state nonce comparison is timing-safe.
+- body-parser is pinned to 1.20.9 and Vite to 7.3.8 in the regenerated lockfile. Compressed request bodies are also rejected as defense-in-depth.
+- Development Vite request paths are normalized and allowed hosts are restricted to the configured list.
+- The development debug collector is dev-only and redacts authorization/cookie headers before logging.
+- Processing recovery lease increased from 3 to 10 minutes.
+- UI error stacks are no longer shown to end users; browser zoom is not disabled.
+- Weekly Dependabot updates are configured.
+
+These source changes still require the current PR's dependency-audit CI run and staging verification before they can be considered release-approved.
 
 ## Still blocked on storage-provider contract and hosted configuration
 
