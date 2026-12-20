@@ -12,6 +12,7 @@ This document tracks work that cannot be safely completed from the application r
 - Express 4.22.3 and proxy-addr 2.0.8 address the Express request-proxy advisory.
 - Vitest 4.1.12 removes the vulnerable Vitest 2.x/Vite 5.x/tinypool test dependency chain.
 - Updated tRPC, MySQL2, Drizzle ORM, Axios, Zod, NanoID, PostCSS, Rollup, DOMPurify, Browserslist and source-map-js to patched versions.
+- Patched remaining high-severity dependency findings in picomatch, lodash and lodash-es.
 - Removed unused AWS SDK packages that pulled in vulnerable fast-xml-parser, plus unused package-manager/tool dependencies.
 - Development Vite request paths are normalized and allowed hosts are restricted to the configured list.
 - The development debug collector is dev-only and redacts authorization/cookie headers before logging.
